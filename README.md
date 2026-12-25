@@ -1,5 +1,7 @@
 # Menu Readline Keys
 
+![preview.png](preview.png)
+
 Ctrl+N, Ctrl+P and Ctrl+M in the Omarchy menu, without maintaining a fork yourself.
 
 | Key    | Action        |
