@@ -1,12 +1,14 @@
 # Menu Readline Keys
 
+![preview.png](preview.png)
+
 Ctrl+N, Ctrl+P and Ctrl+M in the Omarchy menu, without maintaining a fork yourself.
 
-| Key | Action |
-| --- | --- |
-| Ctrl+N | Next item |
+| Key    | Action        |
+| ------ | ------------- |
+| Ctrl+N | Next item     |
 | Ctrl+P | Previous item |
-| Ctrl+M | Select |
+| Ctrl+M | Select        |
 
 Arrow keys and Enter keep working.
 
