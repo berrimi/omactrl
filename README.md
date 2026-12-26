@@ -1,14 +1,12 @@
 # Menu Readline Keys
 
-![preview.png](preview.png)
-
 Ctrl+N, Ctrl+P and Ctrl+M in the Omarchy menu, without maintaining a fork yourself.
 
-| Key    | Action        |
-| ------ | ------------- |
-| Ctrl+N | Next item     |
+| Key | Action |
+| --- | --- |
+| Ctrl+N | Next item |
 | Ctrl+P | Previous item |
-| Ctrl+M | Select        |
+| Ctrl+M | Select |
 
 Arrow keys and Enter keep working.
 
@@ -22,25 +20,21 @@ The shell restarts once while the plugin sets itself up.
 
 ## How it works
 
-Omarchy has no supported way to add keys to a menu a plugin doesn't own, so this plugin manages a patched clone for you. When the shell starts, it:
+Omarchy has no supported way to add keys to a menu a plugin doesn't own, so this plugin keeps a patched copy of the menu named `<username>.menu`.
 
-1. Creates a clone of `omarchy.menu` named `<username>.menu`.
-2. Copies in the packaged menu files and patches three lines of `Menu.qml`.
-3. Restarts the shell, only if something changed.
-
-After a menu update, the new version is copied and patched again. If the patch no longer applies, the clone is removed and you get the stock menu back.
+When the shell starts, it compares a checksum of the packaged menu files and its own script with the last run. If nothing changed, it does nothing. Otherwise it copies the menu again, patches three lines of `Menu.qml` and restarts the shell once. If the patch no longer applies, the copy is removed and a notification says why.
 
 ## What it changes
 
-- Creates and overwrites `~/.config/omarchy/plugins/<username>.menu`. Don't edit that folder, your changes will be lost.
-- Adds the clone to `plugins` in `~/.config/omarchy/shell.json`, so the menu works with or without its bar icon.
-- Restarts `omarchy-shell` when it syncs a change.
+- Creates and replaces `~/.config/omarchy/plugins/<username>.menu`. Don't edit that folder.
+- In `~/.config/omarchy/shell.json`: registers the copy, disables `omarchy.menu` and, if the menu icon is on the bar, points it at the copy. A removed icon stays removed. The file is replaced atomically, and only if it didn't change while being read.
+- Restarts `omarchy-shell` when it changes something.
 
-If you already have your own `<username>.menu` clone, the plugin leaves it alone and does nothing.
+If you already have your own `<username>.menu` clone, the plugin leaves it alone.
 
 ## Requirements
 
-Omarchy 4.6. The patch was checked against the 4.6.0 menu source. It uses `jq`, `flock`, `notify-send` and `ripgrep`.
+Omarchy 4.6. The patch was checked against the 4.6.0 menu source. It uses `jq`, `flock` and `notify-send`.
 
 ## Update
 

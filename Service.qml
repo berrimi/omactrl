@@ -13,12 +13,15 @@ Item {
 
   readonly property string cleanup: `
     sleep 3
+    exec 9>"\${XDG_RUNTIME_DIR:-/tmp}/menu-readline-keys.lock"
+    flock -w 60 9 || exit 0
     id="\${USER:-$(id -un)}.menu"
-    dst="$HOME/.config/omarchy/plugins/$id"
-    [[ -f $dst/.readline-keys ]] || exit 0
-    if [[ -d $1 ]] && jq -e 'any(.plugins[]?; .id == "outmane.menu-readline-keys")' "$HOME/.config/omarchy/shell.json" >/dev/null; then
-      exit 0
+    [[ -f $HOME/.config/omarchy/plugins/$id/.readline-keys ]] || exit 0
+    if [[ -d $1 ]]; then
+      # Unreadable config means unknown, not disabled: keep the clone.
+      listed=$(jq -r 'if .version == 1 then any(.plugins[]?; .id == "outmane.menu-readline-keys") else "unknown" end' "$HOME/.config/omarchy/shell.json" 2>/dev/null) || exit 0
+      [[ $listed == false ]] || exit 0
     fi
-    omarchy plugin remove "$id" --yes
+    omarchy plugin remove "$id" --yes 9>&-
   `
 }
