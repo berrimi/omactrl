@@ -17,9 +17,12 @@ Item {
     flock -w 60 9 || exit 0
     id="\${USER:-$(id -un)}.menu"
     plugins="$HOME/.config/omarchy/plugins"
-    # Put back a copy that an interrupted sync had set aside.
-    [[ ! -d $plugins/$id && -d $plugins/.readline-backup ]] && mv -T "$plugins/.readline-backup" "$plugins/$id"
-    [[ -f $plugins/$id/.readline-keys ]] || exit 0
+    owned() { [[ -d $1 && ! -L $1 && -f $1/.readline-keys && ! -L $1/.readline-keys ]]; }
+    # Put back a copy that an interrupted sync had set aside, only into an empty spot.
+    if [[ ! -e $plugins/$id && ! -L $plugins/$id ]] && owned "$plugins/.readline-backup"; then
+      mv -T "$plugins/.readline-backup" "$plugins/$id"
+    fi
+    owned "$plugins/$id" || exit 0
     if [[ -d $1 ]]; then
       # Unreadable config means unknown, not disabled: keep the clone.
       listed=$(jq -r 'if .version == 1 then any(.plugins[]?; .id == "outmane.menu-readline-keys") else "unknown" end' "$HOME/.config/omarchy/shell.json" 2>/dev/null) || exit 0

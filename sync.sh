@@ -17,14 +17,27 @@ exec 9>"${XDG_RUNTIME_DIR:-/tmp}/menu-readline-keys.lock"
 flock -w 60 9 || exit 0
 
 stage="" tmpcfg=""
+exists() { [[ -e $1 || -L $1 ]]; }
+# Ours: a real directory holding our marker. Anything else is never touched.
+owned() { [[ -d $1 && ! -L $1 && -f $1/.readline-keys && ! -L $1/.readline-keys ]]; }
+
+# Settle a leftover backup. Returns 1, changing nothing, if either path is
+# not what an interrupted sync would have left.
 restore() {
-  [[ -d $backup ]] || return 0
-  rm -rf "$dst"
+  exists "$backup" || return 0
+  owned "$backup" || return 1
+  if exists "$dst"; then
+    owned "$dst" || return 1
+    if [[ -s $marker ]]; then
+      # The new copy finished; only retiring the old one was left.
+      rm -rf "$backup"
+      return 0
+    fi
+    rm -rf "$dst" # Our own unfinished copy.
+  fi
   mv -T "$backup" "$dst"
 }
-trap 'restore; rm -rf "$stage" "$tmpcfg"' EXIT
-# A run that was killed before it could restore.
-restore
+trap 'restore || true; rm -rf "$stage" "$tmpcfg"' EXIT
 
 wait_shell() {
   for _ in {1..100}; do
@@ -35,6 +48,12 @@ wait_shell() {
 notify() { notify-send "Menu Readline Keys: $1" "$2" 9>&- || true; }
 die() { notify "$1" "$2"; exit 1; }
 
+# A run that was killed before it could restore.
+if ! restore; then
+  wait_shell
+  die "recovery stopped" "$dst or $backup is not a copy this plugin made. Both were left alone. Move yours elsewhere, then run: omarchy restart shell"
+fi
+
 [[ -s $cfg ]] && source_cfg="$cfg" || source_cfg="${OMARCHY_PATH:-/usr/share/omarchy}/config/omarchy/shell.json"
 jq -e '.version == 1' "$source_cfg" >/dev/null 2>&1 ||
   die "nothing changed" "$source_cfg is not valid. Fix it, then run: omarchy restart shell"
@@ -42,7 +61,7 @@ jq -e '.version == 1' "$source_cfg" >/dev/null 2>&1 ||
 # Removed or disabled while this run was waiting: stop.
 jq -e --arg s "$self" 'any(.plugins[]?; .id == $s)' "$source_cfg" >/dev/null || exit 0
 
-if [[ -d $dst && ! -f $marker ]]; then
+if exists "$dst" && ! owned "$dst"; then
   die "not installed" "You already have your own menu clone at $dst. Remove it with: omarchy plugin remove $id"
 fi
 
