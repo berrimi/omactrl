@@ -16,7 +16,10 @@ Item {
     exec 9>"\${XDG_RUNTIME_DIR:-/tmp}/menu-readline-keys.lock"
     flock -w 60 9 || exit 0
     id="\${USER:-$(id -un)}.menu"
-    [[ -f $HOME/.config/omarchy/plugins/$id/.readline-keys ]] || exit 0
+    plugins="$HOME/.config/omarchy/plugins"
+    # Put back a copy that an interrupted sync had set aside.
+    [[ ! -d $plugins/$id && -d $plugins/.readline-backup ]] && mv -T "$plugins/.readline-backup" "$plugins/$id"
+    [[ -f $plugins/$id/.readline-keys ]] || exit 0
     if [[ -d $1 ]]; then
       # Unreadable config means unknown, not disabled: keep the clone.
       listed=$(jq -r 'if .version == 1 then any(.plugins[]?; .id == "outmane.menu-readline-keys") else "unknown" end' "$HOME/.config/omarchy/shell.json" 2>/dev/null) || exit 0

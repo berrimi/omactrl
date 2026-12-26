@@ -9,13 +9,22 @@ id="${USER:-$(id -un)}.menu"
 dst="$plugins/$id"
 marker="$dst/.readline-keys"
 cfg="$HOME/.config/omarchy/shell.json"
+# The previous copy lives here until its replacement is in place and registered.
+backup="$plugins/.readline-backup"
 
 # One sync or cleanup at a time. Children get 9>&- so none keeps the lock.
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/menu-readline-keys.lock"
 flock -w 60 9 || exit 0
 
 stage="" tmpcfg=""
-trap 'rm -rf "$stage" "$tmpcfg"' EXIT
+restore() {
+  [[ -d $backup ]] || return 0
+  rm -rf "$dst"
+  mv -T "$backup" "$dst"
+}
+trap 'restore; rm -rf "$stage" "$tmpcfg"' EXIT
+# A run that was killed before it could restore.
+restore
 
 wait_shell() {
   for _ in {1..100}; do
@@ -67,10 +76,10 @@ if [[ $stamp != "$old" ]]; then
     | if (.barWidget | type) == "object" then .barWidget.displayName = .name else . end
     | .omarchy = ((.omarchy // {}) + {clonedFrom: "omarchy.menu"}) | del(.omarchy.clonePaths)' \
     "$src/manifest.json" >"$stage/manifest.json"
-  printf '%s\n' "$stamp" >"$stage/.readline-keys"
+  : >"$stage/.readline-keys" # The stamp is written only after success.
 
-  rm -rf "$dst"
-  mv "$stage" "$dst"
+  [[ -d $dst ]] && mv -T "$dst" "$backup"
+  mv -T "$stage" "$dst"
   rebuilt=1
 fi
 
@@ -87,28 +96,52 @@ register='
   | .disabledPlugins = ((.disabledPlugins // []) - ["omarchy.menu"] + ["omarchy.menu"])
   | .cloneSourceRestores = ((.cloneSourceRestores // []) - [$id] + [$id])'
 
-# Write atomically, and only if nobody else touched the file meanwhile.
+# Publish atomically. The destination must be in the same state as before it was
+# read: a file that was absent is never overwritten, an existing one must match.
 target=$(readlink -f "$cfg" 2>/dev/null) || target="$cfg"
+state() { if [[ -e $target ]]; then sha256sum <"$target"; else echo absent; fi; }
 written=0 done_cfg=0
 for _ in 1 2 3 4 5; do
-  [[ -s $cfg ]] && source_cfg="$cfg"
-  before=$(sha256sum <"$source_cfg")
-  current=$(jq -S . "$source_cfg") || { sleep 0.3; continue; }
-  updated=$(jq -S -e --arg id "$id" "$register" "$source_cfg") || { sleep 0.3; continue; }
-  if [[ $updated == "$current" ]]; then done_cfg=1; break; fi
+  before=$(state)
+  if [[ -s $target ]]; then
+    source_cfg="$target"
+  else
+    source_cfg="${OMARCHY_PATH:-/usr/share/omarchy}/config/omarchy/shell.json"
+  fi
+  current=$(jq -S -e 'select(.version == 1)' "$source_cfg") || { sleep 0.3; continue; }
+  updated=$(jq -S -e --arg id "$id" "$register" <<<"$current") || { sleep 0.3; continue; }
+  if [[ $updated == "$current" ]]; then
+    # Nothing to write, as long as the file is still the one that was read.
+    if [[ $(state) == "$before" ]]; then done_cfg=1; break; fi
+    continue
+  fi
   mkdir -p "$(dirname "$target")"
   tmpcfg=$(mktemp "$target.XXXXXX")
-  [[ -f $target ]] && chmod --reference="$target" "$tmpcfg"
+  [[ -e $target ]] && chmod --reference="$target" "$tmpcfg"
   printf '%s\n' "$updated" >"$tmpcfg"
-  if [[ $(sha256sum <"$source_cfg") == "$before" ]]; then
-    mv "$tmpcfg" "$target"
-    written=1 done_cfg=1
-    break
+  if [[ $(state) == "$before" ]]; then
+    if [[ $before == absent ]]; then
+      # ln fails if the file has appeared, where mv would replace it.
+      ln -T "$tmpcfg" "$target" 2>/dev/null && written=1 done_cfg=1
+    else
+      mv -T "$tmpcfg" "$target"
+      written=1 done_cfg=1
+    fi
   fi
   rm -f "$tmpcfg"
+  ((done_cfg)) && break
   sleep 0.3
 done
 ((done_cfg)) || die "not finished" "shell.json kept changing, so it was left alone. Run: omarchy restart shell"
+
+# Success: record the stamp, then retire the previous copy in one rename.
+if ((rebuilt)); then
+  printf '%s\n' "$stamp" >"$marker"
+  if [[ -d $backup ]]; then
+    stage=$(mktemp -d "$plugins/.readline.XXXXXX")
+    mv -T "$backup" "$stage"
+  fi
+fi
 
 ((rebuilt || written)) || exit 0
 

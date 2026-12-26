@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "outmane.menu-readline-keys",
   "name": "Menu readline keys",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": "Outmane",
   "license": "MIT",
   "description": "Ctrl+N/P/M in the Omarchy menu, through an auto-synced clone",
