@@ -2,7 +2,7 @@
 # Keeps a patched copy of omarchy.menu. Does nothing unless something changed.
 set -euo pipefail
 
-self="outmane.omactrl"
+self="io.github.berrimi.omactrl"
 src="${OMARCHY_PATH:-/usr/share/omarchy}/shell/plugins/menu"
 plugins="$HOME/.config/omarchy/plugins"
 id="${USER:-$(id -un)}.menu-omactrl"
@@ -48,6 +48,17 @@ wait_shell() {
 notify() { notify-send "OmaCtrl: $1" "$2" 9>&- || true; }
 die() { notify "$1" "$2"; exit 1; }
 
+# Versions before 0.3 named their copy <username>.menu. If that copy is ours,
+# it is replaced below. Anyone else's is never touched.
+was_ours() { [[ -d $1 && ! -L $1 && -f $1/.readline-keys ]]; }
+legacy_id="${USER:-$(id -un)}.menu"
+legacy_dir="$plugins/$legacy_id"
+legacy_backup="$plugins/.readline-backup"
+legacy=""
+if was_ours "$legacy_dir" || { ! exists "$legacy_dir" && was_ours "$legacy_backup"; }; then
+  legacy="$legacy_id"
+fi
+
 # A run that was killed before it could restore.
 if ! restore; then
   wait_shell
@@ -60,6 +71,16 @@ jq -e '.version == 1' "$source_cfg" >/dev/null 2>&1 ||
 
 # Removed or disabled while this run was waiting: stop.
 jq -e --arg s "$self" 'any(.plugins[]?; .id == $s)' "$source_cfg" >/dev/null || exit 0
+
+# A second active copy of the menu would conflict with this one.
+for m in "$plugins"/*/manifest.json; do
+  [[ -f $m ]] || continue
+  other=$(jq -r 'select(.omarchy.clonedFrom == "omarchy.menu") | .id' "$m" 2>/dev/null) || continue
+  [[ -n $other && $other != "$id" && $other != "$legacy" ]] || continue
+  if jq -e --arg o "$other" '[(.bar.layout // {} | .. | strings), .plugins[]?.id] | index($o)' "$source_cfg" >/dev/null; then
+    die "not installed" "Another copy of the menu is active: $other. Remove it with: omarchy plugin remove $other"
+  fi
+done
 
 if exists "$dst" && ! owned "$dst"; then
   die "not installed" "You already have your own menu clone at $dst. Remove it with: omarchy plugin remove $id"
@@ -85,6 +106,7 @@ if [[ $stamp != "$old" ]]; then
   for key in P N M; do
     if ! grep -q "event.key === Qt.Key_$key)" "$stage/Menu.qml"; then
       [[ -d $dst ]] && omarchy plugin remove "$id" --yes 9>&-
+      [[ -n $legacy && -d $legacy_dir ]] && omarchy plugin remove "$legacy" --yes 9>&-
       wait_shell
       die "Ctrl+N/P/M are off" "Omarchy changed how Menu.qml handles keys, so the patch did not apply. You are on the stock menu until this plugin is updated."
     fi
@@ -106,15 +128,16 @@ fi
 # Register without 'omarchy plugin clone', which adds the bar icon. An icon that
 # is on the bar is pointed at the copy; a removed icon stays removed.
 register='
-  .plugins = ((.plugins // []) | if any(.[]; .id == $id) then . else . + [{id: $id}] end)
+  def ours: . == "omarchy.menu" or . == $legacy;
+  .plugins = ((.plugins // []) | map(select(.id != $legacy)) | if any(.[]; .id == $id) then . else . + [{id: $id}] end)
   | if (.bar.layout | type) == "object" then
       .bar.layout |= map_values(if type == "array" then map(
-        if . == "omarchy.menu" then $id
-        elif type == "object" and .id == "omarchy.menu" then .id = $id
+        if type == "string" and ours then $id
+        elif type == "object" and (.id | ours) then .id = $id
         else . end) else . end)
     else . end
   | .disabledPlugins = ((.disabledPlugins // []) - ["omarchy.menu"] + ["omarchy.menu"])
-  | .cloneSourceRestores = ((.cloneSourceRestores // []) - [$id] + [$id])'
+  | .cloneSourceRestores = ((.cloneSourceRestores // []) - [$id, $legacy] + [$id])'
 
 # Publish atomically. The destination must be in the same state as before it was
 # read: a file that was absent is never overwritten, an existing one must match.
@@ -129,7 +152,7 @@ for _ in 1 2 3 4 5; do
     source_cfg="${OMARCHY_PATH:-/usr/share/omarchy}/config/omarchy/shell.json"
   fi
   current=$(jq -S -e 'select(.version == 1)' "$source_cfg") || { sleep 0.3; continue; }
-  updated=$(jq -S -e --arg id "$id" "$register" <<<"$current") || { sleep 0.3; continue; }
+  updated=$(jq -S -e --arg id "$id" --arg legacy "$legacy" "$register" <<<"$current") || { sleep 0.3; continue; }
   if [[ $updated == "$current" ]]; then
     # Nothing to write, as long as the file is still the one that was read.
     if [[ $(state) == "$before" ]]; then done_cfg=1; break; fi
@@ -161,6 +184,15 @@ if ((rebuilt)); then
     stage=$(mktemp -d "$plugins/.omactrl.XXXXXX")
     mv -T "$backup" "$stage"
   fi
+fi
+
+# The settings no longer name the old copy, so it can go.
+if [[ -n $legacy ]]; then
+  trash=$(mktemp -d "$plugins/.omactrl.XXXXXX")
+  for d in "$legacy_dir" "$legacy_backup"; do
+    was_ours "$d" && mv -T "$d" "$trash/${d##*/}"
+  done
+  rm -rf "$trash"
 fi
 
 ((rebuilt || written)) || exit 0

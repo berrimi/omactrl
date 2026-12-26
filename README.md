@@ -15,7 +15,7 @@ Arrow keys and Enter keep working.
 ## Install
 
 ```bash
-omarchy plugin add https://github.com/berrimi/omarchy-menu-readline-keys.git --enable
+omarchy plugin add https://github.com/berrimi/omactrl.git --enable
 ```
 
 The shell restarts once while the plugin sets itself up.
@@ -41,14 +41,14 @@ Omarchy 4.6. The patch was checked against the 4.6.0 menu source. It uses `jq`, 
 ## Update
 
 ```bash
-omarchy plugin update outmane.omactrl
+omarchy plugin update io.github.berrimi.omactrl
 omarchy restart shell
 ```
 
 ## Remove
 
 ```bash
-omarchy plugin remove outmane.omactrl
+omarchy plugin remove io.github.berrimi.omactrl
 ```
 
 This also removes the managed clone and restores the stock menu. Disabling the plugin does the same. If the clone is still there after a few seconds, remove it with `omarchy plugin remove "$USER.menu-omactrl"`.

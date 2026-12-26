@@ -25,7 +25,7 @@ Item {
     owned "$plugins/$id" || exit 0
     if [[ -d $1 ]]; then
       # Unreadable config means unknown, not disabled: keep the clone.
-      listed=$(jq -r 'if .version == 1 then any(.plugins[]?; .id == "outmane.omactrl") else "unknown" end' "$HOME/.config/omarchy/shell.json" 2>/dev/null) || exit 0
+      listed=$(jq -r 'if .version == 1 then any(.plugins[]?; .id == "io.github.berrimi.omactrl") else "unknown" end' "$HOME/.config/omarchy/shell.json" 2>/dev/null) || exit 0
       [[ $listed == false ]] || exit 0
     fi
     omarchy plugin remove "$id" --yes 9>&-
