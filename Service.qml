@@ -13,19 +13,19 @@ Item {
 
   readonly property string cleanup: `
     sleep 3
-    exec 9>"\${XDG_RUNTIME_DIR:-/tmp}/menu-readline-keys.lock"
+    exec 9>"\${XDG_RUNTIME_DIR:-/tmp}/omactrl.lock"
     flock -w 60 9 || exit 0
-    id="\${USER:-$(id -un)}.menu"
+    id="\${USER:-$(id -un)}.menu-omactrl"
     plugins="$HOME/.config/omarchy/plugins"
-    owned() { [[ -d $1 && ! -L $1 && -f $1/.readline-keys && ! -L $1/.readline-keys ]]; }
+    owned() { [[ -d $1 && ! -L $1 && -f $1/.omactrl && ! -L $1/.omactrl ]]; }
     # Put back a copy that an interrupted sync had set aside, only into an empty spot.
-    if [[ ! -e $plugins/$id && ! -L $plugins/$id ]] && owned "$plugins/.readline-backup"; then
-      mv -T "$plugins/.readline-backup" "$plugins/$id"
+    if [[ ! -e $plugins/$id && ! -L $plugins/$id ]] && owned "$plugins/.omactrl-backup"; then
+      mv -T "$plugins/.omactrl-backup" "$plugins/$id"
     fi
     owned "$plugins/$id" || exit 0
     if [[ -d $1 ]]; then
       # Unreadable config means unknown, not disabled: keep the clone.
-      listed=$(jq -r 'if .version == 1 then any(.plugins[]?; .id == "outmane.menu-readline-keys") else "unknown" end' "$HOME/.config/omarchy/shell.json" 2>/dev/null) || exit 0
+      listed=$(jq -r 'if .version == 1 then any(.plugins[]?; .id == "outmane.omactrl") else "unknown" end' "$HOME/.config/omarchy/shell.json" 2>/dev/null) || exit 0
       [[ $listed == false ]] || exit 0
     fi
     omarchy plugin remove "$id" --yes 9>&-

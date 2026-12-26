@@ -2,24 +2,24 @@
 # Keeps a patched copy of omarchy.menu. Does nothing unless something changed.
 set -euo pipefail
 
-self="outmane.menu-readline-keys"
+self="outmane.omactrl"
 src="${OMARCHY_PATH:-/usr/share/omarchy}/shell/plugins/menu"
 plugins="$HOME/.config/omarchy/plugins"
-id="${USER:-$(id -un)}.menu"
+id="${USER:-$(id -un)}.menu-omactrl"
 dst="$plugins/$id"
-marker="$dst/.readline-keys"
+marker="$dst/.omactrl"
 cfg="$HOME/.config/omarchy/shell.json"
 # The previous copy lives here until its replacement is in place and registered.
-backup="$plugins/.readline-backup"
+backup="$plugins/.omactrl-backup"
 
 # One sync or cleanup at a time. Children get 9>&- so none keeps the lock.
-exec 9>"${XDG_RUNTIME_DIR:-/tmp}/menu-readline-keys.lock"
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/omactrl.lock"
 flock -w 60 9 || exit 0
 
 stage="" tmpcfg=""
 exists() { [[ -e $1 || -L $1 ]]; }
 # Ours: a real directory holding our marker. Anything else is never touched.
-owned() { [[ -d $1 && ! -L $1 && -f $1/.readline-keys && ! -L $1/.readline-keys ]]; }
+owned() { [[ -d $1 && ! -L $1 && -f $1/.omactrl && ! -L $1/.omactrl ]]; }
 
 # Settle a leftover backup. Returns 1, changing nothing, if either path is
 # not what an interrupted sync would have left.
@@ -45,7 +45,7 @@ wait_shell() {
     sleep 0.2
   done
 }
-notify() { notify-send "Menu Readline Keys: $1" "$2" 9>&- || true; }
+notify() { notify-send "OmaCtrl: $1" "$2" 9>&- || true; }
 die() { notify "$1" "$2"; exit 1; }
 
 # A run that was killed before it could restore.
@@ -73,7 +73,7 @@ old=""
 rebuilt=0
 if [[ $stamp != "$old" ]]; then
   mkdir -p "$plugins"
-  stage=$(mktemp -d "$plugins/.readline.XXXXXX")
+  stage=$(mktemp -d "$plugins/.omactrl.XXXXXX")
   cp -aL "$src/." "$stage/"
 
   sed -i -E \
@@ -91,11 +91,12 @@ if [[ $stamp != "$old" ]]; then
   done
 
   # Same manifest changes that 'omarchy plugin clone' makes.
-  jq --arg id "$id" '.id = $id | .name = "My " + .name
+  jq --arg id "$id" '.id = $id | .name = "Menu (patched by OmaCtrl)"
+    | .description = "Omarchy menu with Ctrl+N/P/M. Managed by OmaCtrl: don\u0027t edit, remove OmaCtrl to get the stock menu."
     | if (.barWidget | type) == "object" then .barWidget.displayName = .name else . end
     | .omarchy = ((.omarchy // {}) + {clonedFrom: "omarchy.menu"}) | del(.omarchy.clonePaths)' \
     "$src/manifest.json" >"$stage/manifest.json"
-  : >"$stage/.readline-keys" # The stamp is written only after success.
+  : >"$stage/.omactrl" # The stamp is written only after success.
 
   [[ -d $dst ]] && mv -T "$dst" "$backup"
   mv -T "$stage" "$dst"
@@ -157,7 +158,7 @@ done
 if ((rebuilt)); then
   printf '%s\n' "$stamp" >"$marker"
   if [[ -d $backup ]]; then
-    stage=$(mktemp -d "$plugins/.readline.XXXXXX")
+    stage=$(mktemp -d "$plugins/.omactrl.XXXXXX")
     mv -T "$backup" "$stage"
   fi
 fi
