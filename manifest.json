@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.berrimi.omactrl",
   "name": "OmaCtrl",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "author": "berrimi",
   "license": "MIT",
   "description": "Ctrl+N/P/M in the Omarchy menu, through an auto-synced copy of the menu",
