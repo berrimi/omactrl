@@ -22,21 +22,22 @@ The shell restarts once while the plugin sets itself up.
 
 ## How it works
 
-Omarchy has no supported way to add keys to a menu a plugin doesn't own, so this plugin keeps a patched copy of the menu named `<username>.menu-omactrl`.
+Omarchy has no supported way to add keys to a menu a plugin doesn't own, so OmaCtrl keeps a patched copy of the menu named `<username>.menu-omactrl`.
 
-When the shell starts, it compares a checksum of the packaged menu files and its own script with the last run. If nothing changed, it does nothing. Otherwise it copies the menu again, patches three lines of `Menu.qml` and restarts the shell once. If the patch no longer applies, the copy is removed and a notification says why.
+When the shell starts, it compares a checksum of the packaged menu files and its own script with the last run. If nothing changed, nothing is rebuilt. Otherwise it copies the menu again, patches three lines of `Menu.qml`, and restarts the shell once. If the patch no longer applies, the copy is removed, the stock menu comes back and a notification says why.
 
 ## What it changes
 
 - Creates and replaces `~/.config/omarchy/plugins/<username>.menu-omactrl`. Don't edit that folder.
-- In `~/.config/omarchy/shell.json`: registers the copy, disables `omarchy.menu` and, if the menu icon is on the bar, points it at the copy. A removed icon stays removed. The file is replaced atomically, and only if it didn't change while being read.
+- Asks the shell to enable the copy, which disables `omarchy.menu`. A menu icon on the bar is swapped for the copy in place. A removed icon stays removed.
+- Never writes `shell.json` itself. It only reads it; the shell makes every change.
 - Restarts `omarchy-shell` when it changes something.
 
-If you already have your own `<username>.menu-omactrl` clone, the plugin leaves it alone.
+A folder or active menu copy that OmaCtrl didn't make is left alone.
 
 ## Requirements
 
-Omarchy 4.6. The patch was checked against the 4.6.0 menu source. It uses `jq`, `flock` and `notify-send`.
+Omarchy 4.6. The patch and registration were checked against the 4.6.0 source. It uses `jq`, `flock`, `sha256sum` and `notify-send`.
 
 ## Update
 
@@ -51,7 +52,9 @@ omarchy restart shell
 omarchy plugin remove io.github.berrimi.omactrl
 ```
 
-This also removes the managed clone and restores the stock menu. Disabling the plugin does the same. If the clone is still there after a few seconds, remove it with `omarchy plugin remove "$USER.menu-omactrl"`.
+This also removes the menu copy and restores the stock menu. Disabling the plugin does the same. If the copy is still there after a few seconds, run `omarchy plugin disable "$USER.menu-omactrl"` first, then `omarchy plugin remove "$USER.menu-omactrl"`.
+
+If the menu ever fails to open, `omarchy plugin enable omarchy.menu` brings the stock one back.
 
 ## License
 

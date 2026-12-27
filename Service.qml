@@ -7,27 +7,14 @@ Item {
   // Read at startup: the files may be gone by the time this is destroyed.
   Component.onCompleted: Quickshell.execDetached(["setsid", "bash", dir + "/sync.sh"])
 
-  // Also fires when the shell restarts, so the script checks what really happened.
-  // It is passed inline because removing the plugin deletes its folder.
+  // Also fires when the shell restarts, so the helper checks what really happened.
+  // It runs from the menu copy because removing the plugin deletes this folder.
   Component.onDestruction: Quickshell.execDetached(["setsid", "bash", "-c", cleanup, "cleanup", dir])
 
   readonly property string cleanup: `
-    sleep 3
-    exec 9>"\${XDG_RUNTIME_DIR:-/tmp}/omactrl.lock"
-    flock -w 60 9 || exit 0
-    id="\${USER:-$(id -un)}.menu-omactrl"
-    plugins="$HOME/.config/omarchy/plugins"
-    owned() { [[ -d $1 && ! -L $1 && -f $1/.omactrl && ! -L $1/.omactrl ]]; }
-    # Put back a copy that an interrupted sync had set aside, only into an empty spot.
-    if [[ ! -e $plugins/$id && ! -L $plugins/$id ]] && owned "$plugins/.omactrl-backup"; then
-      mv -T "$plugins/.omactrl-backup" "$plugins/$id"
-    fi
-    owned "$plugins/$id" || exit 0
-    if [[ -d $1 ]]; then
-      # Unreadable config means unknown, not disabled: keep the clone.
-      listed=$(jq -r 'if .version == 1 then any(.plugins[]?; .id == "io.github.berrimi.omactrl") else "unknown" end' "$HOME/.config/omarchy/shell.json" 2>/dev/null) || exit 0
-      [[ $listed == false ]] || exit 0
-    fi
-    omarchy plugin remove "$id" --yes 9>&-
+    p="$HOME/.config/omarchy/plugins"
+    for f in "$p/\${USER:-$(id -un)}.menu-omactrl" "$p/.omactrl-backup"; do
+      [[ -f $f/.omactrl-helper ]] && exec bash "$f/.omactrl-helper" cleanup "$1"
+    done
   `
 }
