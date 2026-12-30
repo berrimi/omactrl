@@ -1,29 +1,30 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
+import Quickshell.Hyprland
 
 Item {
   id: root
 
-  readonly property string dir: decodeURIComponent(Qt.resolvedUrl(".").toString().replace("file://", "")).replace(/\/$/, "")
+  readonly property string lua: decodeURIComponent(Qt.resolvedUrl("omactrl.lua").toString().replace("file://", ""))
+  // Tells a late stop() from an older instance apart from this one.
+  readonly property string token: Date.now() + "-" + Math.floor(Math.random() * 1000000000)
 
-  // Held in memory, because removing the plugin deletes the file before
-  // cleanup runs. Nothing is ever executed from anywhere but this folder.
-  property string script: ""
-
-  FileView {
-    id: source
-    path: root.dir + "/sync.sh"
-    blockLoading: true
+  function evaluate(code) {
+    Quickshell.execDetached(["hyprctl", "eval", code])
   }
 
-  Component.onCompleted: {
-    script = source.text()
-    Quickshell.execDetached(["setsid", "bash", dir + "/sync.sh"])
+  function start() {
+    evaluate("dofile([==[" + lua + "]==]) omactrl.start('" + token + "')")
   }
 
-  // Also fires on every plugin reload, so the script checks what really happened.
-  Component.onDestruction: {
-    if (script) Quickshell.execDetached(["setsid", "bash", "-c", script, "omactrl", "cleanup", dir])
+  Component.onCompleted: start()
+  Component.onDestruction: evaluate("if omactrl then omactrl.stop('" + token + "') end")
+
+  // A Hyprland config reload drops everything loaded with eval.
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      if (event.name === "configreloaded") root.start()
+    }
   }
 }
