@@ -1,5 +1,7 @@
 # OmaCtrl
 
+![preview.png](preview.png)
+
 Ctrl+N, Ctrl+P and Ctrl+M in Omarchy popups.
 
 | Popup | Ctrl+N | Ctrl+P | Ctrl+M |
