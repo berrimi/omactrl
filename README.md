@@ -19,7 +19,7 @@ omarchy plugin add https://github.com/berrimi/omactrl.git --enable
 
 ## How it works
 
-The plugin loads `omactrl.lua` into Hyprland with `hyprctl eval`. When an Omarchy popup opens, it enables three key binds that send the matching key to the popup, and disables them when the popup closes. It loads again after a Hyprland config reload.
+The plugin loads `omactrl.lua` into Hyprland with `hyprctl eval`. When an Omarchy popup opens, it enables three key binds that send the matching key to the popup, and disables them when the popup closes. It loads again after a restart or a Hyprland config reload. If loading fails, it retries, then notifies you.
 
 It patches nothing, copies nothing, edits no config file and never restarts the shell.
 

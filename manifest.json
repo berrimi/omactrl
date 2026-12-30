@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.berrimi.omactrl",
   "name": "OmaCtrl",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "author": "berrimi",
   "license": "MIT",
   "description": "Ctrl+N, Ctrl+P and Ctrl+M in Omarchy popups, through temporary Hyprland binds",
